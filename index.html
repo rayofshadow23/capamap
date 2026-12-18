@@ -371,6 +371,7 @@ const Graph = ForceGraph3D()(document.getElementById("graph"))
   .cooldownTicks(2)   // pochi tick: servono solo a posizionare i link, i nodi sono fissi
   .warmupTicks(0)
   .showNavInfo(false)  // niente "Left-click: rotate…" in fondo alla pagina
+  .enableNodeDrag(false)  // i nodi non si spostano: trascinare ruota sempre il grafo
   .onNodeClick(n => select(n.id, true))
   .onBackgroundClick(() => { if (mode === "full") clearSelection(); });
 // niente fisica: le posizioni sono quelle di UMAP. La forza "link" resta (a forza zero)
