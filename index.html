@@ -63,6 +63,19 @@
   #search { width:260px; min-height:40px; padding:0 16px 0 40px; border-radius:999px; border:1px solid var(--pill-line);
     background:var(--pill); color:var(--ink); font:inherit; font-size:15px; backdrop-filter:blur(6px); }
   #search::placeholder { color:var(--muted); }
+  /* risultati della ricerca libera: sopra la barra (computer), sotto (telefono) */
+  #results { position:absolute; left:0; bottom:calc(100% + 8px); width:340px; max-height:min(60vh, 420px); overflow:auto;
+    background:var(--panel); border:1px solid var(--line); border-radius:18px; backdrop-filter:blur(10px);
+    padding:6px; box-shadow:0 12px 40px rgba(0,0,0,.35); overscroll-behavior:contain; }
+  #results .rh { padding:8px 12px 6px; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); font-weight:800; }
+  #results button { display:flex; gap:10px; align-items:flex-start; width:100%; text-align:left; background:none; border:0;
+    color:var(--ink); font:inherit; padding:9px 12px; border-radius:12px; cursor:pointer; }
+  #results button:hover, #results button.act { background:rgba(233,241,238,.08); }
+  #results .dot { width:9px; height:9px; border-radius:50%; margin-top:6px; flex:none; }
+  #results .t { font-weight:700; font-size:15px; }
+  #results .w { display:block; color:var(--muted); font-size:13px; margin-top:2px; }
+  #results mark { background:none; color:var(--accent); font-weight:800; }
+  #results .none { padding:12px; color:var(--muted); font-size:14px; }
   #toggleCtl { display:none; }
 
   /* ---- Pannello della canzone: a tutta altezza a destra ---- */
@@ -118,6 +131,7 @@
     #toolbar { left:12px; right:12px; top:66px; bottom:auto; }   /* in alto: il fondo è del pannello */
     #searchWrap { flex:1; }
     #search { width:100%; font-size:16px; }               /* 16px: iOS non zooma la pagina */
+    #results { top:calc(100% + 8px); bottom:auto; width:calc(100vw - 24px); max-height:55vh; }
     #toggleCtl { display:inline-flex; }
     #filters { display:none; left:12px; right:12px; top:118px; bottom:auto; width:auto; max-height:calc(100% - 140px); padding:16px 18px;
       background:var(--panel); border:1px solid var(--line); border-radius:20px; backdrop-filter:blur(10px); }
@@ -125,6 +139,7 @@
     #details { top:auto; left:0; width:auto; height:58vh; border-left:0; border-top:1px solid var(--line);
       border-radius:22px 22px 0 0; transform:translateY(105%); }
     #details.min { height:auto; }
+    #details.full { height:calc(100% - 124px); }         /* scheda espansa: fino sotto la barra di ricerca */
     #details.min #dBody, #details.min #dTitle + * { display:none; }
     .grab { display:block; height:26px; cursor:pointer; position:relative; }   /* area grande da toccare */
     .grab::before { content:""; position:absolute; left:50%; top:10px; width:44px; height:5px; margin-left:-22px;
@@ -161,8 +176,9 @@
 <div id="toolbar">
   <div id="searchWrap">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-    <input type="search" id="search" list="titles" placeholder="Cerca una canzone" aria-label="Cerca una canzone">
-    <datalist id="titles"></datalist>
+    <input type="search" id="search" placeholder="Cerca titolo, tema, parola…" aria-label="Cerca tra le canzoni"
+      autocomplete="off" aria-controls="results">
+    <div id="results" role="listbox" hidden></div>
   </div>
   <button class="pill" id="toggleCtl" aria-expanded="false" aria-controls="filters">Filtri</button>
   <button class="pill round" id="reset" aria-label="Inquadra tutta la mappa" title="Inquadra">
@@ -225,8 +241,6 @@ document.getElementById("stats").textContent =
   ({ temi: "vicine per significato", tfidf: "vicine per parole",
      genius: "vicine per significato (Genius)", "genius-st": "vicine per significato (Genius)",
      ibrido: "vicine per significato (Genius + temi)" }[DATA.meta.embedding] || `embedding ${DATA.meta.embedding}`);
-document.getElementById("titles").innerHTML =
-  nodes.map(n => `<option value="${n.title.replace(/"/g, "&quot;")}">`).join("");
 
 // ---- Nodi: sfera lucida (clearcoat + riflessi d'ambiente) e un alone colorato -------------
 const T = window.THREE;
@@ -441,7 +455,7 @@ const order = () => visibleData().nodes.slice().sort((a, b) =>
 
 function showDetails(n) {
   const det = document.getElementById("details");
-  det.classList.add("show"); det.classList.remove("min");
+  det.classList.add("show"); if (det.classList.contains("min")) det.classList.remove("min");
   document.body.classList.remove("filters-open");
   document.getElementById("dDot").style.background = colorOf(n);
   const feat = !/^caparezza$/i.test(n.artist);
@@ -516,15 +530,106 @@ seg("mode", v => {
 seg("colorby", v => { colorBy = v; hidden = new Set(); drawLegend(); refresh(); repaint();
   if (selected !== null) showDetails(byId.get(selected)); });
 
-document.getElementById("search").addEventListener("change", e => {
-  const q = e.target.value.trim().toLowerCase();
-  const n = nodes.find(n => n.title.toLowerCase() === q) || nodes.find(n => n.title.toLowerCase().includes(q));
-  if (!n) return;
+// ---- Ricerca libera: titolo, artista, album, temi, parole chiave e sintesi ------------------
+// Ogni parola cercata deve comparire da qualche parte; il punteggio premia il titolo.
+// Le canzoni trovate si accendono sulla mappa; dall'elenco se ne apre una.
+const fold = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`]/g, "'");
+const INDEX = nodes.map(n => ({ n,
+  f: { title: fold(n.title), artist: fold(n.artist), album: fold(n.album),
+       themes: n.themes.map(t => fold(t.label)), keys: (n.keywords || []).map(fold), summary: fold(n.summary || "") } }));
+function searchSongs(q) {
+  const terms = fold(q).split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  const out = [];
+  for (const { n, f } of INDEX) {
+    let score = 0, why = null, ok = true;
+    for (const w of terms) {
+      let s = 0;
+      if (f.title.startsWith(w)) s = 30; else if (f.title.includes(w)) s = 20;
+      if (!s && f.artist.includes(w)) { s = 12; why = why || { k: "Artista", v: n.artist }; }
+      if (!s && f.album.includes(w)) { s = 10; why = why || { k: "Album", v: n.album }; }
+      const th = f.themes.findIndex(x => x.includes(w));
+      if (!s && th >= 0) { s = 8 + n.themes[th].w; why = why || { k: "Tema", v: n.themes[th].label }; }
+      const kw = f.keys.findIndex(x => x.startsWith(w));
+      if (!s && kw >= 0) { s = 6; why = why || { k: "Parola", v: n.keywords[kw] }; }
+      if (!s && f.summary.includes(w)) { s = 4; why = why || { k: "", v: n.summary, w }; }
+      if (!s) { ok = false; break; }
+      score += s;
+    }
+    if (ok) out.push({ n, score, why });
+  }
+  return out.sort((a, b) => b.score - a.score || a.n.title.localeCompare(b.n.title, "it"));
+}
+const searchEl = document.getElementById("search"), resultsEl = document.getElementById("results");
+let hits = [], act = -1;
+function mark(text, q) {                    // evidenzia le parole cercate (senza badare agli accenti)
+  const terms = fold(q).split(/\s+/).filter(w => w.length > 1), ft = fold(text);
+  const on = new Array(text.length).fill(false);
+  terms.forEach(w => { let i = ft.indexOf(w); while (i >= 0) { for (let j = i; j < i + w.length; j++) on[j] = true; i = ft.indexOf(w, i + 1); } });
+  let html = "", open = false;
+  for (let i = 0; i < text.length; i++) {
+    if (on[i] !== open) { html += on[i] ? "<mark>" : "</mark>"; open = on[i]; }
+    html += esc(text[i]);
+  }
+  return html + (open ? "</mark>" : "");
+}
+function snippet(text, w) {                 // pezzo di sintesi attorno alla parola trovata
+  const i = fold(text).indexOf(w); if (i < 0 || text.length < 90) return text;
+  const a = Math.max(0, i - 35), b = Math.min(text.length, i + 55);
+  return (a ? "…" : "") + text.slice(a, b) + (b < text.length ? "…" : "");
+}
+function showResults() {
+  const q = searchEl.value;
+  if (!hits.length) { resultsEl.innerHTML = `<div class="none">Nessuna canzone per “${esc(q.trim())}”</div>`; resultsEl.hidden = false; return; }
+  resultsEl.innerHTML = `<div class="rh">${hits.length} ${hits.length === 1 ? "canzone" : "canzoni"}</div>` +
+    hits.slice(0, 30).map(({ n, why }, i) => {
+      const w = why ? (why.k ? `${why.k}: ${mark(why.v, q)}` : mark(snippet(why.v, why.w), q)) : esc(n.album);
+      return `<button role="option" data-id="${n.id}" class="${i === act ? "act" : ""}">` +
+        `<span class="dot" style="background:${colorOf(n)}"></span>` +
+        `<span><span class="t">${mark(n.title, q)}</span><span class="w">${w}</span></span></button>`;
+    }).join("");
+  resultsEl.hidden = false;
+}
+function hideResults() { resultsEl.hidden = true; act = -1; }
+function openSong(n) {
+  hideResults();
   if (hidden.has(groupOf(n))) { hidden.delete(groupOf(n)); drawLegend(); refresh(); }
   if (mode === "explore") explored.add(n.id);
   select(n.id, true);
-  e.target.blur();                          // telefono: chiude la tastiera
+  searchEl.blur();                          // telefono: chiude la tastiera
+}
+let searchTimer = 0;
+searchEl.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    const q = searchEl.value.trim();
+    act = -1;
+    if (q.length < 2) {                     // campo vuoto: torna la selezione di prima (o niente)
+      hits = []; hideResults();
+      if (selected !== null) select(selected, false); else { hlNodes = new Set(); hlLinks = new Set(); repaint(); }
+      return;
+    }
+    hits = searchSongs(q);
+    // accendo sulla mappa tutte le canzoni trovate
+    hlNodes = new Set(hits.map(h => h.n.id)); hlLinks = new Set(); repaint();
+    showResults();
+  }, 120);
 });
+searchEl.addEventListener("focus", () => { searchEl.select(); if (searchEl.value.trim().length >= 2 && hits.length) showResults(); });
+searchEl.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (!hits.length) return;
+    act = (act + (e.key === "ArrowDown" ? 1 : -1) + Math.min(hits.length, 30)) % Math.min(hits.length, 30);
+    showResults(); resultsEl.querySelector(".act")?.scrollIntoView({ block:"nearest" }); e.preventDefault();
+  } else if (e.key === "Enter") {
+    const h = hits[act >= 0 ? act : 0]; if (h) openSong(h.n);
+  } else if (e.key === "Escape") { hideResults(); searchEl.blur(); }
+});
+resultsEl.addEventListener("pointerdown", e => e.preventDefault());   // il campo non perde il fuoco prima del tocco
+resultsEl.addEventListener("click", e => {
+  const b = e.target.closest("button[data-id]"); if (b) openSong(byId.get(+b.dataset.id));
+});
+searchEl.addEventListener("blur", () => setTimeout(hideResults, 150));
 // La X chiude solo la scheda: la canzone resta evidenziata sulla mappa (toccandola si riapre).
 // Un tocco sullo sfondo, o Esc, toglie anche la selezione.
 document.getElementById("close").onclick = () => document.getElementById("details").classList.remove("show");
@@ -534,11 +639,30 @@ document.getElementById("toggleCtl").onclick = () => {
   document.getElementById("toggleCtl").setAttribute("aria-expanded", open);
   if (open) document.getElementById("details").classList.add("min");
 };
-const toggleSheet = () => {
-  if (matchMedia("(max-width:760px)").matches) document.getElementById("details").classList.toggle("min");
-};
-document.getElementById("dTitle").onclick = toggleSheet;
-document.querySelector("#details .grab").onclick = toggleSheet;
+// Scheda su telefono: tre altezze (ridotta, metà, piena). Tocco sulla maniglia: metà → piena → ridotta.
+// Trascinare il bordo in alto (maniglia o titolo) verso l'alto la apre, verso il basso la riduce.
+const SHEET = ["min", "half", "full"];
+const sheetState = () => { const d = document.getElementById("details");
+  return d.classList.contains("min") ? 0 : d.classList.contains("full") ? 2 : 1; };
+const setSheet = i => { const d = document.getElementById("details");
+  d.classList.remove("min", "full"); if (SHEET[i] !== "half") d.classList.add(SHEET[i]); };
+const isPhone = () => matchMedia("(max-width:760px)").matches;
+document.querySelector("#details .grab").onclick = () => { if (isPhone()) setSheet((sheetState() + 1) % 3); };
+document.getElementById("dTitle").onclick = () => { if (isPhone()) setSheet(sheetState() === 0 ? 1 : 0); };
+{
+  let y0 = null;
+  const head = document.getElementById("dHead"), grab = document.querySelector("#details .grab");
+  [grab, head].forEach(el => {
+    el.addEventListener("touchstart", e => { y0 = e.touches[0].clientY; }, { passive:true });
+    el.addEventListener("touchend", e => {
+      if (y0 === null || !isPhone()) return;
+      const dy = e.changedTouches[0].clientY - y0; y0 = null;
+      if (Math.abs(dy) < 30) return;                       // è un tocco, non un trascinamento
+      setSheet(Math.max(0, Math.min(2, sheetState() + (dy < 0 ? 1 : -1))));
+      e.preventDefault();                                   // niente "click" dopo il trascinamento
+    });
+  });
+}
 addEventListener("keydown", e => {                     // tastiera: Esc chiude, frecce = precedente/successiva
   if (e.target.tagName === "INPUT") return;
   if (e.key === "Escape") clearSelection();
