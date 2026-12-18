@@ -78,7 +78,8 @@
   #dCount b { color:var(--ink); font-weight:800; }
   #close { flex:none; }
   #dTitle { margin:22px 0 0; font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.01em; overflow-wrap:anywhere; }
-  #dBody { flex:1; overflow:auto; padding:0 30px 24px; }
+  #dBody { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+    padding:0 30px 24px; }   /* min-height:0 = senza, il pannello non scorre */
   #dMeta { margin-top:12px; color:var(--muted); font-size:14px; }
   .summary { margin:16px 0 0; font-size:17px; line-height:1.55; }
   .summary:empty { display:none; }
@@ -125,8 +126,10 @@
       border-radius:22px 22px 0 0; transform:translateY(105%); }
     #details.min { height:auto; }
     #details.min #dBody, #details.min #dTitle + * { display:none; }
-    .grab { display:block; width:44px; height:5px; border-radius:3px; background:rgba(233,241,238,.3); margin:10px auto 0; cursor:pointer; }
-    #dHead { padding:8px 20px 0; }
+    .grab { display:block; height:26px; cursor:pointer; position:relative; }   /* area grande da toccare */
+    .grab::before { content:""; position:absolute; left:50%; top:10px; width:44px; height:5px; margin-left:-22px;
+      border-radius:3px; background:rgba(233,241,238,.35); }
+    #dHead { padding:0 20px 0; }
     #dTitle { font-size:28px; margin-top:12px; cursor:pointer; }
     #dBody { padding:0 20px 18px; }
     .summary { font-size:16px; }
@@ -167,7 +170,7 @@
 </div>
 
 <aside id="details" aria-label="Canzone">
-  <div class="grab" aria-hidden="true"></div>
+  <div class="grab" role="button" tabindex="0" aria-label="Riduci o espandi la scheda"></div>
   <div id="dHead">
     <div class="top">
       <span class="dot" id="dDot"></span>
@@ -398,6 +401,7 @@ function repaint() {
 function select(id, fly) {
   const n = byId.get(id);
   selected = id;
+  document.getElementById("search").value = n.title;
   if (mode === "explore") {               // il grafo "cresce": aggiungo i vicini del nodo cliccato
     explored.add(id);
     n.neighbors.forEach(x => explored.add(x.id));
@@ -426,6 +430,7 @@ function select(id, fly) {
 function clearSelection() {
   selected = null; hlNodes = new Set(); hlLinks = new Set();
   document.getElementById("details").classList.remove("show");
+  document.getElementById("search").value = "";
   repaint();
 }
 
@@ -520,7 +525,9 @@ document.getElementById("search").addEventListener("change", e => {
   select(n.id, true);
   e.target.blur();                          // telefono: chiude la tastiera
 });
-document.getElementById("close").onclick = clearSelection;
+// La X chiude solo la scheda: la canzone resta evidenziata sulla mappa (toccandola si riapre).
+// Un tocco sullo sfondo, o Esc, toglie anche la selezione.
+document.getElementById("close").onclick = () => document.getElementById("details").classList.remove("show");
 // Telefono: "Filtri" apre/chiude legenda e scelte; il titolo o la maniglia riducono il pannello
 document.getElementById("toggleCtl").onclick = () => {
   const open = document.body.classList.toggle("filters-open");
