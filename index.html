@@ -4,108 +4,191 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CAPAMAP · le canzoni di Caparezza in 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#0b0d12; --panel:rgba(18,21,29,.92); --line:#2a2f3c; --text:#e8e6e1; --muted:#9aa0ad; --accent:#f2b84b; }
+  :root { --bg:#0b0d12; --ink:#e9f1ee; --muted:#9db7b7; --faint:#6f8e90; --line:rgba(233,241,238,.14);
+    --panel:rgba(7,27,35,.88); --pill:rgba(7,27,35,.62); --pill-line:rgba(233,241,238,.32); --accent:#f2b84b;
+    --font:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
-    font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:15px/1.5 var(--font);
+    overflow:hidden; -webkit-font-smoothing:antialiased; }
   #graph { position:fixed; inset:0; }
+  #stars { position:fixed; inset:0; pointer-events:none; }
   body.bg-piatto { background:#0b0d12; }
   /* fondale blu petrolio da studio fotografico: luce morbida al centro, bordi scuri */
   body.bg-cielo { background:radial-gradient(ellipse 75% 65% at 50% 42%, #1f4a5e 0%, #163a4b 38%, #0d2633 70%, #07151d 100%) fixed; }
-  #stars { position:fixed; inset:0; pointer-events:none; }
   body.bg-notte { background:radial-gradient(ellipse at 50% 45%, #1a2238 0%, #0d1220 45%, #06070b 100%) fixed; }
   body.bg-stelle { background:radial-gradient(ellipse at 50% 50%, #0f1424 0%, #05060a 100%) fixed; }
   body.bg-nebulosa { background:
       radial-gradient(ellipse 55% 45% at 22% 30%, rgba(98,58,150,0.35), transparent 70%),
-      radial-gradient(ellipse 50% 40% at 78% 70%, rgba(24,110,130,0.30), transparent 70%),
-      radial-gradient(ellipse 40% 35% at 65% 20%, rgba(150,70,90,0.18), transparent 70%),
-      #06070c fixed; }
-  .panel { position:fixed; background:var(--panel); border:1px solid var(--line); border-radius:12px;
-    padding:14px 16px; backdrop-filter:blur(6px); }
-  #controls { top:16px; left:16px; width:280px; max-height:calc(100% - 32px); overflow:auto; }
-  #details { top:16px; right:16px; width:330px; max-height:calc(100% - 32px); overflow:auto; display:none; }
-  h1 { font-size:18px; margin:0 0 2px; letter-spacing:.5px; }
-  h1 span { color:var(--accent); }
-  .sub { color:var(--muted); font-size:12px; margin-bottom:12px; }
-  label.t { display:block; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em; margin:12px 0 6px; }
-  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
-  .seg button { flex:1; background:none; border:0; color:var(--muted); padding:7px 0; cursor:pointer; font:inherit; }
-  .seg button.on { background:#262b38; color:var(--text); }
-  input[type=search] { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line);
-    background:#11141b; color:var(--text); font:inherit; }
-  .legend div { display:flex; align-items:center; gap:8px; padding:3px 4px; border-radius:6px; cursor:pointer; font-size:13px; }
-  .legend div:hover { background:#1c2029; }
-  .legend div.off { opacity:.35; }
+      radial-gradient(ellipse 50% 40% at 78% 70%, rgba(24,110,130,0.30), transparent 70%), #06070c fixed; }
+  button { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .eyebrow { font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+  .pill { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 16px; border-radius:999px;
+    background:var(--pill); border:1px solid var(--pill-line); backdrop-filter:blur(6px); cursor:pointer; white-space:nowrap; }
+  .pill:hover { border-color:var(--ink); }
+  .round { width:44px; height:44px; padding:0; justify-content:center; border-radius:50%; }
+  .pill svg, .round svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; }
   .dot { width:10px; height:10px; border-radius:50%; flex:none; }
-  .legend small { color:var(--muted); margin-left:auto; }
-  .btn { margin-top:10px; width:100%; padding:7px; border-radius:8px; border:1px solid var(--line);
-    background:#1a1e28; color:var(--text); cursor:pointer; font:inherit; }
-  .btn:hover { border-color:var(--accent); }
-  .hint { color:var(--muted); font-size:12px; margin-top:10px; }
-  #details h2 { font-size:17px; margin:0 20px 2px 0; }
-  #details .meta { color:var(--muted); font-size:12px; margin-bottom:10px; }
-  #close { position:absolute; top:10px; right:12px; background:none; border:0; color:var(--muted); font-size:18px; cursor:pointer; }
-  .chips { display:flex; flex-wrap:wrap; gap:5px; }
-  .chip { background:#232835; border-radius:99px; padding:2px 9px; font-size:12px; }
-  .chip b { color:var(--accent); font-weight:600; margin-left:4px; letter-spacing:-1px; }
-  .summary { margin:0 0 4px; font-size:13.5px; line-height:1.5; }
+
+  /* ---- Titolo in alto a sinistra ---- */
+  #top { position:fixed; top:22px; left:26px; max-width:360px; pointer-events:none; z-index:1; }
+  #top h1 { margin:0; font-size:28px; font-weight:800; letter-spacing:.04em; line-height:1; }
+  #top h1 span { color:var(--accent); }
+  #stats { margin-top:6px; font-size:13px; color:var(--muted); }
+  #hint { margin-top:10px; font-size:13.5px; color:var(--ink); opacity:.85; }
+
+  /* ---- Filtri (legenda e scelte) in basso a sinistra ---- */
+  #filters { position:fixed; left:26px; bottom:84px; width:300px; max-height:calc(100% - 260px); overflow:auto; }
+  #filters .row { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .seg { display:inline-flex; border:1px solid var(--pill-line); border-radius:999px; overflow:hidden; background:var(--pill); }
+  .seg button { background:none; border:0; padding:7px 14px; cursor:pointer; color:var(--muted); font-size:13px; }
+  .seg button.on { background:rgba(233,241,238,.16); color:var(--ink); }
+  #legendTitle { margin:4px 0 4px; }
+  .legend div { display:flex; align-items:center; gap:10px; padding:3px 0; cursor:pointer; font-size:14px; font-weight:600; }
+  .legend div.off { opacity:.35; text-decoration:line-through; }
+  .legend small { color:var(--faint); font-weight:400; margin-left:2px; }
+
+  /* ---- Barra in basso: cerca, filtri (telefono), inquadra ---- */
+  #toolbar { position:fixed; left:26px; bottom:24px; display:flex; gap:10px; align-items:center; z-index:2; }
+  #searchWrap { position:relative; }
+  #searchWrap svg { position:absolute; left:14px; top:50%; transform:translateY(-50%); pointer-events:none;
+    width:18px; height:18px; fill:none; stroke:var(--muted); stroke-width:1.8; stroke-linecap:round; z-index:1; }
+  #search { width:260px; min-height:40px; padding:0 16px 0 40px; border-radius:999px; border:1px solid var(--pill-line);
+    background:var(--pill); color:var(--ink); font:inherit; font-size:15px; backdrop-filter:blur(6px); }
+  #search::placeholder { color:var(--muted); }
+  #toggleCtl { display:none; }
+
+  /* ---- Pannello della canzone: a tutta altezza a destra ---- */
+  #details { position:fixed; top:0; right:0; bottom:0; width:410px; display:flex; flex-direction:column;
+    background:var(--panel); border-left:1px solid var(--line); backdrop-filter:blur(10px);
+    transform:translateX(105%); transition:transform .35s ease; }
+  #details.show { transform:none; }
+  .grab { display:none; }
+  #dHead { padding:26px 30px 0; }
+  #dHead .top { display:flex; align-items:center; gap:10px; }
+  #dHead .top .eyebrow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #dCount { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  #dCount b { color:var(--ink); font-weight:800; }
+  #close { flex:none; }
+  #dTitle { margin:22px 0 0; font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.01em; overflow-wrap:anywhere; }
+  #dBody { flex:1; overflow:auto; padding:0 30px 24px; }
+  #dMeta { margin-top:12px; color:var(--muted); font-size:14px; }
+  .summary { margin:16px 0 0; font-size:17px; line-height:1.55; }
   .summary:empty { display:none; }
-  .source { font-size:12px; margin-bottom:4px; }
-  .source a { color:var(--accent); text-decoration:none; }
-  .source a:hover { text-decoration:underline; }
-  .nb { padding:7px 8px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
-  .nb:hover { border-color:var(--line); background:#1a1e28; }
-  .nb .row { display:flex; align-items:center; gap:8px; }
-  .nb .sim { margin-left:auto; color:var(--accent); font-variant-numeric:tabular-nums; font-size:12px; }
-  .nb .why { color:var(--muted); font-size:11.5px; margin:2px 0 0 18px; }
-  .bar { height:3px; background:#232835; border-radius:2px; margin:4px 0 0 18px; }
-  .bar i { display:block; height:100%; background:var(--accent); border-radius:2px; }
-  @media (max-width:760px){ #controls{width:calc(100% - 32px); max-height:40%;} #details{top:auto; bottom:16px; left:16px; width:auto; max-height:45%;} }
+  .source { margin-top:10px; font-size:13px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+  .source a { color:var(--accent); text-decoration:none; border-bottom:1px solid currentColor; }
+  .section { margin-top:24px; padding-top:16px; border-top:1px solid var(--line); }
+  .section .eyebrow { display:block; margin-bottom:10px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { border:1px solid var(--line); border-radius:999px; padding:3px 11px; font-size:13px; }
+  .chip b { color:var(--accent); margin-left:5px; letter-spacing:-1px; }
+  .nb { padding:10px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .nb:last-child { border-bottom:0; }
+  .nb:hover .name { color:var(--accent); }
+  .nb .row { display:flex; align-items:center; gap:10px; }
+  .nb .name { font-weight:600; }
+  .nb .sim { margin-left:auto; color:var(--accent); font-variant-numeric:tabular-nums; font-size:13px; font-weight:800; }
+  .nb .why { color:var(--muted); font-size:12.5px; margin:3px 0 0 20px; }
+  .bar { height:2px; background:var(--line); margin:6px 0 0 20px; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .empty { color:var(--muted); font-size:14px; }
+  #dNav { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--line); }
+  #dNav button { display:flex; align-items:center; gap:12px; background:none; border:0; padding:16px 22px; cursor:pointer; text-align:left; min-width:0; }
+  #dNav button + button { border-left:1px solid var(--line); justify-content:flex-end; text-align:right; }
+  #dNav .lab { display:block; } #dNav .nm { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:120px; }
+  #dNav .round { width:38px; height:38px; flex:none; }
+  .scene-tooltip { font-family:var(--font) !important; }
+
+  /* ---- Telefono ---- */
+  @media (max-width:760px) {
+    #top { top:14px; left:16px; right:16px; }
+    body::before { content:""; position:fixed; left:0; right:0; top:0; height:150px; pointer-events:none; z-index:0;
+      background:linear-gradient(rgba(7,21,29,.92) 55%, rgba(7,21,29,0)); }   /* fondo leggibile sotto l'intestazione */
+    #top h1 { font-size:22px; }
+    #stats { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #hint { display:none; }
+    #toolbar { left:12px; right:12px; top:66px; bottom:auto; }   /* in alto: il fondo è del pannello */
+    #searchWrap { flex:1; }
+    #search { width:100%; font-size:16px; }               /* 16px: iOS non zooma la pagina */
+    #toggleCtl { display:inline-flex; }
+    #filters { display:none; left:12px; right:12px; top:118px; bottom:auto; width:auto; max-height:calc(100% - 140px); padding:16px 18px;
+      background:var(--panel); border:1px solid var(--line); border-radius:20px; backdrop-filter:blur(10px); }
+    body.filters-open #filters { display:block; }
+    #details { top:auto; left:0; width:auto; height:58vh; border-left:0; border-top:1px solid var(--line);
+      border-radius:22px 22px 0 0; transform:translateY(105%); }
+    #details.min { height:auto; }
+    #details.min #dBody, #details.min #dTitle + * { display:none; }
+    .grab { display:block; width:44px; height:5px; border-radius:3px; background:rgba(233,241,238,.3); margin:10px auto 0; cursor:pointer; }
+    #dHead { padding:8px 20px 0; }
+    #dTitle { font-size:28px; margin-top:12px; cursor:pointer; }
+    #dBody { padding:0 20px 18px; }
+    .summary { font-size:16px; }
+    #dNav button { padding:12px 14px; }
+    #dNav .nm { max-width:90px; }
+  }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; animation:none !important; } }
 </style>
 </head>
 <body>
 <canvas id="stars"></canvas>
 <div id="graph"></div>
 
-<div id="controls" class="panel">
+<div id="top">
   <h1>CAPA<span>MAP</span></h1>
-  <div class="sub" id="stats"></div>
+  <div id="stats"></div>
+  <div id="hint"></div>
+</div>
 
-  <label class="t">Modalità</label>
-  <div class="seg" id="mode">
-    <button data-v="full" class="on">Mappa completa</button>
-    <button data-v="explore">Esplora</button>
+<div id="filters" aria-label="Filtri">
+  <div class="row">
+    <div class="seg" id="mode"><button data-v="full" class="on">Mappa</button><button data-v="explore">Esplora</button></div>
+    <div class="seg" id="colorby"><button data-v="album" class="on">Album</button><button data-v="cluster">Temi</button></div>
   </div>
-
-  <label class="t">Colori</label>
-  <div class="seg" id="colorby">
-    <button data-v="album" class="on">Album</button>
-    <button data-v="cluster">Gruppi tematici</button>
-  </div>
-
-  <label class="t">Cerca una canzone</label>
-  <input type="search" id="search" list="titles" placeholder="es. Vengo dalla luna">
-  <datalist id="titles"></datalist>
-
-  <label class="t" id="legendTitle">Album</label>
+  <div class="eyebrow" id="legendTitle">Album</div>
   <div class="legend" id="legend"></div>
-
-  <button class="btn" id="reset">Reimposta vista</button>
-  <div class="hint" id="hint"></div>
 </div>
 
-<div id="details" class="panel">
-  <button id="close" aria-label="Chiudi">×</button>
-  <h2 id="dTitle"></h2>
-  <div class="meta" id="dMeta"></div>
-  <p id="dSummary" class="summary"></p>
-  <div id="dSource" class="source"></div>
-  <label class="t" id="dKeysTitle">Temi</label>
-  <div class="chips" id="dKeys"></div>
-  <label class="t">Canzoni più vicine</label>
-  <div id="dNeighbors"></div>
+<div id="toolbar">
+  <div id="searchWrap">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input type="search" id="search" list="titles" placeholder="Cerca una canzone" aria-label="Cerca una canzone">
+    <datalist id="titles"></datalist>
+  </div>
+  <button class="pill" id="toggleCtl" aria-expanded="false" aria-controls="filters">Filtri</button>
+  <button class="pill round" id="reset" aria-label="Inquadra tutta la mappa" title="Inquadra">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </div>
+
+<aside id="details" aria-label="Canzone">
+  <div class="grab" aria-hidden="true"></div>
+  <div id="dHead">
+    <div class="top">
+      <span class="dot" id="dDot"></span>
+      <span class="eyebrow" id="dEyebrow"></span>
+      <span id="dCount"></span>
+      <button class="pill round" id="close" aria-label="Chiudi">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <h2 id="dTitle"></h2>
+  </div>
+  <div id="dBody">
+    <div id="dMeta"></div>
+    <p id="dSummary" class="summary"></p>
+    <div id="dSource" class="source"></div>
+    <div class="section"><span class="eyebrow" id="dKeysTitle">Temi</span><div class="chips" id="dKeys"></div></div>
+    <div class="section"><span class="eyebrow">Canzoni più vicine</span><div id="dNeighbors"></div></div>
+  </div>
+  <nav id="dNav">
+    <button id="prev"><span class="pill round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></span>
+      <span><span class="eyebrow lab">Precedente</span><span class="nm" id="prevName"></span></span></button>
+    <button id="next"><span><span class="eyebrow lab">Successiva</span><span class="nm" id="nextName"></span></span>
+      <span class="pill round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+  </nav>
+</aside>
 
 <script src="capamap_lib.js"></script>  <!-- 3d-force-graph + three.js, vedi vendor/ -->
 <script>
@@ -234,6 +317,21 @@ function makeNode(n) {
   return group;
 }
 
+// Nome della canzone accanto ai nodi evidenziati (creato solo quando serve, a font già caricato)
+function makeLabel(text, sel) {
+  const c = document.createElement("canvas"), g = c.getContext("2d"), fs = 44;
+  const font = `${sel ? 800 : 600} ${fs}px Nunito, system-ui, sans-serif`;
+  g.font = font; const w = Math.ceil(g.measureText(text).width) + 24;
+  c.width = w; c.height = fs + 20;
+  g.font = font; g.textBaseline = "middle";
+  g.shadowColor = "rgba(0,0,0,.65)"; g.shadowBlur = 8;
+  g.fillStyle = sel ? "#ffffff" : "rgba(233,241,238,.92)"; g.fillText(text, 12, c.height / 2);
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+  const h = sel ? 7 : 5.2; sp.scale.set(h * c.width / c.height, h, 1); sp.renderOrder = 10;
+  return sp;
+}
+
 function styleNode(n, obj = n.__threeObj) {
   if (!obj || !obj.userData.ball) return;
   const { ball, halo } = obj.userData;
@@ -243,6 +341,16 @@ function styleNode(n, obj = n.__threeObj) {
   halo.material.color.copy(base);
   halo.material.opacity = s.dim ? 0 : s.sel ? 0.95 : hlNodes.size ? Math.min(1, STYLE.halo * 1.9) : STYLE.halo;
   ball.scale.setScalar(radiusOf(n) * (s.sel ? 1.25 : 1));
+  const wantLabel = hlNodes.has(n.id) ? (s.sel ? "sel" : "nb") : "";
+  if (obj.userData.labelKind !== wantLabel) {
+    if (obj.userData.label) { obj.remove(obj.userData.label); obj.userData.label.material.map.dispose(); obj.userData.label = null; }
+    if (wantLabel) {
+      const lab = makeLabel(n.title, s.sel);
+      lab.position.set(0, radiusOf(n) * (s.sel ? 1.25 : 1) + (s.sel ? 6 : 4.5), 0);
+      obj.add(lab); obj.userData.label = lab;
+    }
+    obj.userData.labelKind = wantLabel;
+  }
   if (obj.userData.core) {
     obj.userData.core.scale.setScalar(radiusOf(n) * (s.sel ? 1.25 : 1) * 0.96);
     obj.userData.core.visible = !s.dim;      // le bolle spente restano trasparenti
@@ -262,6 +370,7 @@ const Graph = ForceGraph3D()(document.getElementById("graph"))
   .linkDirectionalParticleWidth(1.6)
   .cooldownTicks(2)   // pochi tick: servono solo a posizionare i link, i nodi sono fissi
   .warmupTicks(0)
+  .showNavInfo(false)  // niente "Left-click: rotate…" in fondo alla pagina
   .onNodeClick(n => select(n.id, true))
   .onBackgroundClick(() => { if (mode === "full") clearSelection(); });
 // niente fisica: le posizioni sono quelle di UMAP. La forza "link" resta (a forza zero)
@@ -295,22 +404,50 @@ function select(id, fly) {
   repaint();
   showDetails(n);
   if (fly) {
-    const d = 170, r = Math.hypot(n.fx, n.fy, n.fz) || 1, k = 1 + d / r;
-    Graph.cameraPosition({ x: n.fx * k, y: n.fy * k, z: n.fz * k }, { x: n.fx, y: n.fy, z: n.fz }, 1200);
+    const phone = matchMedia("(max-width:760px)").matches;
+    const d = phone ? 260 : 170, r = Math.hypot(n.fx, n.fy, n.fz) || 1, k = 1 + d / r;
+    let cam = { x: n.fx * k, y: n.fy * k, z: n.fz * k }, look = { x: n.fx, y: n.fy, z: n.fz };
+    if (phone) {
+      // telefono: il pannello copre la metà bassa, quindi abbasso camera e mira per far salire il nodo
+      const dir = { x: n.fx / r, y: n.fy / r, z: n.fz / r };
+      let up = { x: -dir.x * dir.y, y: 1 - dir.y * dir.y, z: -dir.z * dir.y };   // "su" perpendicolare alla vista
+      const ul = Math.hypot(up.x, up.y, up.z) || 1; up = { x: up.x / ul, y: up.y / ul, z: up.z / ul };
+      const fov = (Graph.camera().fov || 50) * Math.PI / 180, off = 0.2 * 2 * d * Math.tan(fov / 2);
+      cam = { x: cam.x - up.x * off, y: cam.y - up.y * off, z: cam.z - up.z * off };
+      look = { x: look.x - up.x * off, y: look.y - up.y * off, z: look.z - up.z * off };
+    }
+    Graph.cameraPosition(cam, look, 1200);
   }
 }
 function clearSelection() {
   selected = null; hlNodes = new Set(); hlLinks = new Set();
-  document.getElementById("details").style.display = "none";
+  document.getElementById("details").classList.remove("show");
   repaint();
 }
 
+// Ordine per "Precedente / Successiva": album in ordine di uscita, collaborazioni in fondo, poi titolo
+const yearOf = a => +((a.match(/\((\d{4})\)/) || [])[1] || 9999);
+const order = () => visibleData().nodes.slice().sort((a, b) =>
+  yearOf(a.album) - yearOf(b.album) || a.album.localeCompare(b.album) || a.title.localeCompare(b.title, "it"));
+
 function showDetails(n) {
-  document.getElementById("details").style.display = "block";
+  const det = document.getElementById("details");
+  det.classList.add("show"); det.classList.remove("min");
+  document.body.classList.remove("filters-open");
+  document.getElementById("dDot").style.background = colorOf(n);
+  const feat = !/^caparezza$/i.test(n.artist);
+  document.getElementById("dEyebrow").textContent = (feat ? "Collaborazione · " + n.artist : "Canzone · " + n.album);
+  const list = order(), idx = list.findIndex(m => m.id === n.id);
+  document.getElementById("dCount").innerHTML = idx >= 0
+    ? `<b>${String(idx + 1).padStart(2, "0")}</b> / ${list.length}` : "";
+  const prev = list[(idx - 1 + list.length) % list.length], next = list[(idx + 1) % list.length];
+  document.getElementById("prevName").textContent = prev ? prev.title : "";
+  document.getElementById("nextName").textContent = next ? next.title : "";
+  document.getElementById("prev").onclick = () => prev && select(prev.id, true);
+  document.getElementById("next").onclick = () => next && select(next.id, true);
   document.getElementById("dTitle").textContent = n.title;
-  document.getElementById("dMeta").innerHTML =
-    `${/^caparezza$/i.test(n.artist) ? "" : esc(n.artist) + " · "}${esc(n.album)}<br>` +
-    `Gruppo: ${esc(DATA.clusters[n.cluster])} · ${n.words} parole`;
+  document.getElementById("dMeta").textContent =
+    `${feat ? n.album + " · " : ""}Gruppo: ${DATA.clusters[n.cluster]} · ${n.words} parole`;
   document.getElementById("dSummary").textContent = n.summary || "";
   const hasThemes = n.themes && n.themes.length;
   document.getElementById("dKeysTitle").textContent = hasThemes ? "Temi"
@@ -324,12 +461,12 @@ function showDetails(n) {
     const m = byId.get(x.id), l = linkByKey.get(linkKey(n.id, x.id));
     const why = l && l.shared.length ? "in comune: " + l.shared.join(", ") : "";
     return `<div class="nb" data-id="${m.id}"><div class="row"><span class="dot" style="background:${colorOf(m)}"></span>
-      <span>${esc(m.title)}</span><span class="sim">${Math.round(x.sim * 100)}%</span></div>
+      <span class="name">${esc(m.title)}</span><span class="sim">${Math.round(x.sim * 100)}%</span></div>
       <div class="bar"><i style="width:${Math.max(4, x.sim * 100)}%"></i></div>
       ${why ? `<div class="why">${esc(why)}</div>` : ""}</div>`;
   }).join("");
   if (!n.neighbors.length) document.getElementById("dNeighbors").innerHTML =
-    `<div class="why">Nessuna canzone abbastanza simile: è troppo diversa dalle altre per collegarla.</div>`;
+    `<div class="empty">Nessuna canzone abbastanza simile: è troppo diversa dalle altre per collegarla.</div>`;
   document.querySelectorAll(".nb").forEach(el => el.onclick = () => select(+el.dataset.id, true));
 }
 
@@ -349,7 +486,7 @@ function drawLegend() {
 
 function setHint() {
   document.getElementById("hint").textContent = mode === "full"
-    ? "Clic su una canzone per evidenziare le più simili. Trascina per ruotare, rotella per lo zoom."
+    ? "Trascina per ruotare, scorri per lo zoom. Clicca una canzone per aprirla: frecce per sfogliare, Esc per chiudere."
     : "Parti da una canzone (cerca o clicca): ogni clic aggiunge al grafo le sue canzoni più vicine.";
 }
 
@@ -377,13 +514,31 @@ document.getElementById("search").addEventListener("change", e => {
   if (hidden.has(groupOf(n))) { hidden.delete(groupOf(n)); drawLegend(); refresh(); }
   if (mode === "explore") explored.add(n.id);
   select(n.id, true);
+  e.target.blur();                          // telefono: chiude la tastiera
 });
 document.getElementById("close").onclick = clearSelection;
+// Telefono: "Filtri" apre/chiude legenda e scelte; il titolo o la maniglia riducono il pannello
+document.getElementById("toggleCtl").onclick = () => {
+  const open = document.body.classList.toggle("filters-open");
+  document.getElementById("toggleCtl").setAttribute("aria-expanded", open);
+  if (open) document.getElementById("details").classList.add("min");
+};
+const toggleSheet = () => {
+  if (matchMedia("(max-width:760px)").matches) document.getElementById("details").classList.toggle("min");
+};
+document.getElementById("dTitle").onclick = toggleSheet;
+document.querySelector("#details .grab").onclick = toggleSheet;
+addEventListener("keydown", e => {                     // tastiera: Esc chiude, frecce = precedente/successiva
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "Escape") clearSelection();
+  if (selected !== null && e.key === "ArrowRight") document.getElementById("next").click();
+  if (selected !== null && e.key === "ArrowLeft") document.getElementById("prev").click();
+});
 document.getElementById("reset").onclick = () => {
   hidden = new Set(); clearSelection();
   if (mode === "explore") { explored = new Set(); const s = nodes[0]; refresh(); select(s.id, false); }
   drawLegend(); refresh();
-  Graph.cameraPosition({ x: 0, y: 0, z: 520 }, { x: 0, y: 0, z: 0 }, 1000);
+  Graph.cameraPosition({ x: 0, y: 0, z: homeZ() }, { x: 0, y: 0, z: 0 }, 1000);
 };
 
 // Luci e ambiente: riflessi morbidi da "stanza" + luce principale e controluce bluastro
@@ -439,8 +594,11 @@ if (BG === "stelle" || BG === "nebulosa") {   // campo di stelle 3D: si muove co
   Graph.scene().add(stars);
 }
 
+// Distanza iniziale: su uno schermo verticale (telefono) si allontana per far stare tutta la mappa in larghezza
+function homeZ() { return 520 * Math.max(1, (innerHeight / innerWidth) * 0.75); }
+
 drawLegend(); setHint(); refresh();
-Graph.cameraPosition({ x: 0, y: 0, z: 520 });
+Graph.cameraPosition({ x: 0, y: 0, z: homeZ() });
 </script>
 </body>
 </html>
