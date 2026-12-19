@@ -1,0 +1,17 @@
+{
+  "name": "CAPAMAP · le canzoni di Caparezza in 3D",
+  "short_name": "CAPAMAP",
+  "description": "Mappa 3D delle canzoni di Caparezza, vicine per significato.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07151d",
+  "theme_color": "#07151d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
