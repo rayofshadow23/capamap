@@ -485,11 +485,11 @@ function repaint() {
     .linkDirectionalParticles(Graph.linkDirectionalParticles());
 }
 
-function select(id, fly) {
+function select(id, fly, keepSearch) {
   const n = byId.get(id);
   selected = id;
   if (daily && daily.id !== id) daily = null;
-  document.getElementById("search").value = n.title;
+  if (!keepSearch) document.getElementById("search").value = n.title;
   if (mode === "explore") {               // il grafo "cresce": aggiungo i vicini del nodo cliccato
     explored.add(id);
     n.neighbors.forEach(x => explored.add(x.id));
@@ -941,7 +941,7 @@ searchEl.addEventListener("input", () => {
     act = -1;
     if (q.length < 2) {                     // campo vuoto: torna la selezione di prima (o niente)
       hits = []; hideResults();
-      if (selected !== null) select(selected, false);
+      if (selected !== null) select(selected, false, true);   // il campo resta vuoto: si può scrivere
       else if (theme) { themeHighlight(); repaint(); }
       else { hlNodes = new Set(); hlLinks = new Set(); repaint(); }
       return;
